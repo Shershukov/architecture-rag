@@ -21,13 +21,16 @@ print("Файлы прочитаны. Документ для проверки: 
 print(docs[1])
 
 text_splitter = RecursiveCharacterTextSplitter(
-    chunk_size=100,
-    chunk_overlap=20,
+    chunk_size=500,
+    chunk_overlap=50,
     separators=["\n\n", "\n", " ", ""],
 )
 chunks = []
 for doc_id, doc in enumerate(docs):
-    doc_chunks = text_splitter.split_text(doc["text"])
+    if len(doc["text"]) <= 500:
+        doc_chunks = [doc["text"]]
+    else:
+        doc_chunks = text_splitter.split_text(doc["text"])
     for i, ch in enumerate(doc_chunks):
         chunk_id = f"{doc_id}-{i}"
         chunks.append(
@@ -48,7 +51,7 @@ model = SentenceTransformer("sentence-transformers/all-MiniLM-L6-v2")
 texts = [c["text"] for c in chunks]
 embeddings = model.encode(
     texts,
-    batch_size=64,
+    batch_size=32,
     show_progress_bar=True,
     convert_to_numpy=True,
     normalize_embeddings=True,
@@ -56,7 +59,7 @@ embeddings = model.encode(
 print("Эмбеддинги созданы.")
 
 client = chromadb.PersistentClient(path=CHROMA_PATH)
-collection = client.get_or_create_collection(name=COLLECTION_NAME)
+collection = client.get_or_create_collection(name=COLLECTION_NAME,metadata={"hnsw:space": "cosine"},)
 
 collection.add(
     ids=[c["id"] for c in chunks],
